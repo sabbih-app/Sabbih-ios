@@ -3571,7 +3571,7 @@ const SRC="adhan.mp3";
 let on=LS.getItem("adhanOn")!=="0",au=null,unlocked=false,day="",list=[],lastLoc="",testing=false;
 const now=()=>new Date(Date.now());
 function audio(){
- if(au)return au;au=new Audio(SRC);au.preload="auto";
+ if(au)return au;au=new Audio(SRC);au.preload="none";
  const end=()=>{$("adhanStop").classList.remove("show");testing=false;ui()};
  au.addEventListener("ended",end);au.addEventListener("pause",end);
  au.addEventListener("error",()=>{end();try{showToast("ملف الصوت adhan.mp3 غير موجود بجانب index.html")}catch(e){}});
@@ -3596,7 +3596,8 @@ function unlock(){
  const p=a.play();
  const done=()=>{a.pause();a.currentTime=0;a.muted=false};
  if(p&&p.then)p.then(done).catch(()=>{a.muted=false;unlocked=false});else done()}
-document.addEventListener("pointerdown",unlock,{once:true,passive:true});
+/* تم إلغاء فتح الصوت التلقائي: الأذان بيشتغل بس لما المستخدم يدوس تشغيل */
+document.addEventListener("visibilitychange",function(){if(document.hidden&&au&&!au.paused)adhanStop()});window.addEventListener("pagehide",function(){if(au&&!au.paused)adhanStop()});
 /* المواقيت: نفس حسابات صفحة الصلاة (القاهرة/GPS المحفوظ) */
 function getLoc(){return window.prGetLoc?window.prGetLoc():null}
 function compute(){
@@ -3612,7 +3613,7 @@ function tick(){
  const n=now(),dk=n.toDateString(),loc=getLoc(),ls=loc?loc.lat+","+loc.lon:"";
  if(dk!==day||ls!==lastLoc){day=dk;lastLoc=ls;list=compute();sendToNative()}
  if(!on||!list.length)return;
- if(window.Android&&Android.scheduleAdhan)return; /* التطبيق الأصلي هو من يشغّل الأذان */
+ return; /* الأذان على نسخة الآيفون بيشتغل بس لما المستخدم يدوس تشغيل، مفيش تشغيل تلقائي */
  const t=n.getTime();
  for(const x of list){
   if(x.t<=t&&t-x.t<90000){
@@ -3686,17 +3687,17 @@ function show(){if(window.qOnPage)window.qOnPage(cur);const img=$("qImg");$("qEr
 const pan=$("qPan"),stg=$("qStage"),MAXZ=5;
 let zs=1,tx=0,ty=0,bw=0,bh=0,SW=0,SH=0;
 function sbPg(im){var m=/quran\/(\d+)\.webp/.exec(im&&im.src||"");return m?+m[1]:0}
-function drawCv(im){const cv=$("qCv");if(!cv||!SW||!SH)return;const d=Math.min(window.devicePixelRatio||1,3);cv.width=Math.round(SW*d);cv.height=Math.round(SH*d);const c=cv.getContext("2d");c.setTransform(d,0,0,d,0,0);c.globalCompositeOperation="source-over";c.fillStyle="#fff";c.fillRect(0,0,SW,SH);
+function drawCv(im){const cv=$("qCv");if(!cv||!SW||!SH)return;const d=zs>1.02?Math.min((window.devicePixelRatio||1)*zs,4):Math.min(window.devicePixelRatio||1,3);cv.width=Math.round(SW*d);cv.height=Math.round(SH*d);const c=cv.getContext("2d");c.setTransform(d,0,0,d,0,0);c.globalCompositeOperation="source-over";c.fillStyle="#fff";c.fillRect(0,0,SW,SH);
  if(!im||!im.complete||!im.naturalWidth)return;const nw=im.naturalWidth,nh=im.naturalHeight;c.globalCompositeOperation="multiply";
  if(nw===909&&nh===2370){const LH=158,PD=30,SLOT=98,pad=Math.round(SH*.012),sidePad=Math.round(SW*.006);let sc=Math.min((SW-2*sidePad)/909,(SH-2*pad)/(15*SLOT));const gap=0,x0=(SW-909*sc)/2,vo=Math.max(0,(SH-2*pad-1465*sc)/2);
   for(let k=0;k<15;k++){const y=pad+vo+Math.round(k*1465/15)*sc;c.drawImage(im,0,k*LH,909,LH,x0,y-PD*sc,909*sc,LH*sc)}
   if(window.sbMk)window.sbMk(c,sbPg(im),function(m){var k=Math.floor((m[1]+m[3]/2)/LH),yk=pad+vo+Math.round(k*1465/15)*sc;return[x0+(m[0]+m[2]/2)*sc,yk-PD*sc+(m[1]+m[3]/2-k*LH)*sc,sc]})}
  else{const k=Math.min(SW/nw,SH/nh),w=nw*k,h=nh*k;c.drawImage(im,(SW-w)/2,(SH-h)/2,w,h);if(window.sbMk)window.sbMk(c,sbPg(im),function(m){return[(SW-w)/2+(m[0]+m[2]/2)*k,(SH-h)/2+(m[1]+m[3]/2)*k,k]})}}
 function fitBase(){const im=$("qImg");SW=stg.clientWidth;SH=stg.clientHeight;if(!SW||!SH)return false;bw=SW;bh=SH;pan.style.width=bw+"px";pan.style.height=bh+"px";drawCv(im);return true}
-function clampPos(){zs=1;const w=bw,h=bh;tx=(SW-w)/2;ty=h<=SH?(SH-h)/2:Math.min(0,Math.max(SH-h,ty))}
-function paintZ(anim){pan.style.transition="none";clampPos();pan.style.transform="translate("+tx+"px,"+ty+"px)"}
+function clampPos(){if(zs<=1.02){zs=1;tx=0;ty=0;return}tx=Math.min(0,Math.max(SW-SW*zs,tx));ty=Math.min(0,Math.max(SH-SH*zs,ty))}
+function paintZ(anim){pan.style.transition="none";clampPos();pan.style.transform="translate("+tx+"px,"+ty+"px) scale("+zs+")"}
 function zoomAt(ns,cx,cy,anim){ns=Math.max(1,Math.min(MAXZ,ns));if(ns<1.02)ns=1;const r=ns/zs;tx=cx-(cx-tx)*r;ty=cy-(cy-ty)*r;zs=ns;paintZ(anim)}
-function resetPos(){if(!fitBase())return;tx=(SW-bw)/2;ty=0;paintZ(false)}
+function resetPos(){zs=1;tx=0;ty=0;if(!fitBase())return;paintZ(false)}
 function refit(){const rel=zs;if(!fitBase())return;zs=rel;paintZ(false)}
 window.addEventListener("resize",()=>{if($("qReader").classList.contains("open"))refit()});
 function applyZoom(){zoomAt(zs,SW/2,SH/2,true)}
@@ -3719,11 +3720,23 @@ window.qZoomReset=()=>{if(fitBase())zoomAt(1,SW/2,SH/2,true)};
 window.qNight=()=>{night=!night;sv("quranNight",night);$("qReader").classList.toggle("night",night)};
 const st=stg;let g1=null,ctlT=0;
 function ctl(on){const r=$("qReader");r.classList.toggle("ctl",on);clearTimeout(ctlT);if(on)ctlT=setTimeout(()=>r.classList.remove("ctl"),5000)}
-st.addEventListener("pointerdown",e=>{if(g1)return;g1={id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now(),ty:ty,moved:false};try{st.setPointerCapture(e.pointerId)}catch(_){}});
-st.addEventListener("pointermove",e=>{if(!g1||g1.id!==e.pointerId)return;const dx=e.clientX-g1.x,dy=e.clientY-g1.y;if(Math.abs(dx)>8||Math.abs(dy)>8)g1.moved=true;
- if(bh>SH&&Math.abs(dy)>Math.abs(dx)){ty=g1.ty+dy;paintZ(false)}});
-function endP(e){if(!g1||g1.id!==e.pointerId)return;const dx=e.clientX-g1.x,dy=e.clientY-g1.y,dt=Date.now()-g1.t;
- if(Math.abs(dx)>70&&Math.abs(dy)<60)qStep(dx>0?1:-1);
+const ptrs=new Map();let pinch=null,rdT=0;
+function sharp(){clearTimeout(rdT);rdT=setTimeout(()=>{drawCv($("qImg"))},120)}
+st.addEventListener("gesturestart",e=>e.preventDefault());st.addEventListener("gesturechange",e=>e.preventDefault());
+st.addEventListener("pointerdown",e=>{ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});try{st.setPointerCapture(e.pointerId)}catch(_){}
+ if(ptrs.size===2){g1=null;const p=[...ptrs.values()],r=st.getBoundingClientRect();pinch={d0:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)||1,zs0:zs,mx:(p[0].x+p[1].x)/2-r.left,my:(p[0].y+p[1].y)/2-r.top,tx0:tx,ty0:ty};return}
+ if(ptrs.size>2||pinch)return;
+ g1={id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now(),tx:tx,ty:ty,moved:false}});
+st.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pinch&&ptrs.size>=2){const p=[...ptrs.values()],r=st.getBoundingClientRect(),d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),cx=(p[0].x+p[1].x)/2-r.left,cy=(p[0].y+p[1].y)/2-r.top;
+  const ns=Math.max(1,Math.min(MAXZ,pinch.zs0*d/pinch.d0)),wx=(pinch.mx-pinch.tx0)/pinch.zs0,wy=(pinch.my-pinch.ty0)/pinch.zs0;
+  zs=ns;tx=cx-wx*ns;ty=cy-wy*ns;paintZ(false);return}
+ if(!g1||g1.id!==e.pointerId)return;const dx=e.clientX-g1.x,dy=e.clientY-g1.y;if(Math.abs(dx)>8||Math.abs(dy)>8)g1.moved=true;
+ if(zs>1.02&&g1.moved){tx=g1.tx+dx;ty=g1.ty+dy;paintZ(false)}});
+function endP(e){const had=ptrs.delete(e.pointerId);
+ if(pinch){if(ptrs.size<2){pinch=null;g1=null;if(zs<=1.02){zs=1;paintZ(false)}sharp()}return}
+ if(!g1||g1.id!==e.pointerId)return;const dx=e.clientX-g1.x,dy=e.clientY-g1.y,dt=Date.now()-g1.t;
+ if(zs<=1.02&&Math.abs(dx)>70&&Math.abs(dy)<60)qStep(dx>0?1:-1);
  else if(!g1.moved&&dt<400){const on=!$("qReader").classList.contains("ctl");ctl(on)}
  g1=null}
 st.addEventListener("pointerup",endP);st.addEventListener("pointercancel",endP);
@@ -5339,42 +5352,76 @@ mountCards();banner();
 <script>
 (function(){
 if(!('serviceWorker' in navigator)||!window.caches)return;
-var QC='sabbih-quran-v1',bar;
-function ui(t,done){
-  if(!bar){bar=document.createElement('div');bar.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:99999;background:rgba(7,31,26,.96);color:#f0d476;border:1px solid rgba(224,198,106,.55);border-radius:16px;padding:10px 14px;font:700 13px Cairo,sans-serif;text-align:center;direction:rtl;box-shadow:0 4px 20px rgba(0,0,0,.4)';document.body.appendChild(bar)}
-  bar.textContent=t;bar.style.display='block';
-  if(done)setTimeout(function(){bar.style.display='none'},4000);
+var QC='sabbih-quran-v1',bar,barT=0,CH=1500000;
+function ui(t,secs){
+  if(!bar){bar=document.createElement('div');bar.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:99999;background:rgba(7,31,26,.96);color:#f0d476;border:1px solid rgba(224,198,106,.55);border-radius:16px;padding:10px 14px;font:700 13px Cairo,sans-serif;line-height:1.7;text-align:center;direction:rtl;box-shadow:0 4px 20px rgba(0,0,0,.4)';document.body.appendChild(bar)}
+  clearTimeout(barT);bar.textContent=t;bar.style.display='block';
+  if(secs)barT=setTimeout(function(){bar.style.display='none'},secs*1000);
+}
+function hide(){clearTimeout(barT);if(bar)bar.style.display='none'}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function waitOnline(ms){return new Promise(function(r){var d=false;function f(){if(d)return;d=true;window.removeEventListener('online',f);r()}window.addEventListener('online',f);setTimeout(f,ms)})}
+function getIdx(){
+  return fetch('quran-index.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw new Error('idx');return r.json()}).then(function(j){try{localStorage.setItem('sabbihQIdx',JSON.stringify(j))}catch(e){}return j}).catch(function(e){
+    try{var j=JSON.parse(localStorage.getItem('sabbihQIdx'));if(j&&j.packs)return j}catch(_){}
+    throw e});
+}
+async function fetchRange(file,from,len){
+  var ac=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ac)ac.abort()},45000);
+  try{
+    var r=await fetch(file,{headers:{Range:'bytes='+from+'-'+(from+len-1)},cache:'no-store',signal:ac?ac.signal:undefined});
+    if(!(r.status===206||(r.status===200&&from===0)))throw new Error('status');
+    var buf=await r.arrayBuffer();
+    if(r.status===200&&buf.byteLength>len)buf=buf.slice(0,len);
+    if(buf.byteLength!==len)throw new Error('size');
+    return buf;
+  }finally{clearTimeout(tm)}
 }
 async function run(){
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
   var c=await caches.open(QC);
-  var idx=await (await fetch('quran-index.json',{cache:'no-cache'})).json();
+  var idx;try{idx=await getIdx()}catch(e){if(localStorage.getItem('sabbihQDone'))return;throw e}
   var have=new Set((await c.keys()).map(function(r){return new URL(r.url).pathname}));
   var base=new URL('.',location.href).pathname;
-  var missing=0;idx.packs.forEach(function(p){p.pages.forEach(function(e){if(!have.has(base+'quran/'+e[0]))missing++})});
-  if(!missing){return}
-  var done=idx.count-missing,t=idx.count;
-  ui('جاري تحميل القرآن للعمل بدون إنترنت... '+Math.floor(done*100/t)+'% (مرة واحدة فقط، خلّي التطبيق مفتوح)');
+  var t=idx.count,missing=0;
+  idx.packs.forEach(function(p){p.pages.forEach(function(e){if(!have.has(base+'quran/'+e[0]))missing++})});
+  if(!missing){try{localStorage.setItem('sabbihQDone','1')}catch(e){}return}
+  var done=t-missing;
+  ui('جاري تحميل القرآن للعمل بدون إنترنت... '+Math.floor(done*100/t)+'% ('+done+' من '+t+' صفحة). لو النت اتقطع بيكمل من مكانه.');
   for(var i=0;i<idx.packs.length;i++){
     var p=idx.packs[i];
     var need=p.pages.filter(function(e){return !have.has(base+'quran/'+e[0])});
-    if(!need.length)continue;
-    var buf=await (await fetch(p.file.replace('packs/',''))).arrayBuffer();
-    if(buf.byteLength!==p.size)throw new Error('size');
-    for(var j=0;j<need.length;j++){
-      var e=need[j];
-      await c.put(new Request(base+'quran/'+e[0]),new Response(buf.slice(e[1],e[1]+e[2]),{headers:{'Content-Type':'image/webp'}}));
-      done++;
+    var k=0;
+    while(k<need.length){
+      var grp=[need[k]],tot=need[k][2];k++;
+      while(k<need.length&&need[k][1]===grp[grp.length-1][1]+grp[grp.length-1][2]&&tot+need[k][2]<=CH){grp.push(need[k]);tot+=need[k][2];k++}
+      var buf=await fetchRange(p.file.replace('packs/',''),grp[0][1],tot),off=0;
+      for(var j=0;j<grp.length;j++){
+        var e=grp[j];
+        await c.put(new Request(base+'quran/'+e[0]),new Response(buf.slice(off,off+e[2]),{headers:{'Content-Type':'image/webp'}}));
+        off+=e[2];done++;
+      }
+      ui('جاري تحميل القرآن للعمل بدون إنترنت... '+Math.floor(done*100/t)+'% ('+done+' من '+t+' صفحة)');
     }
-    ui('جاري تحميل القرآن للعمل بدون إنترنت... '+Math.floor(done*100/t)+'%');
   }
-  ui('تم ✓ القرآن كله متاح الآن بدون إنترنت',true);
+  try{localStorage.setItem('sabbihQDone','1')}catch(e){}
+  ui('تم ✓ القرآن كله متاح الآن بدون إنترنت',4);
 }
 async function loop(){
-  for(var n=0;n<30;n++){
-    try{await run();return}catch(e){ui('انقطع التحميل، هيكمل لوحده... (تأكد من الإنترنت)');await new Promise(function(r){setTimeout(r,5000)})}
+  var wait=4000;
+  for(var n=0;n<400;n++){
+    try{await run();return}catch(e){
+      if(navigator.onLine===false){
+        ui('التحميل واقف لأن مفيش إنترنت. هيكمل لوحده أول ما النت يرجع. الصفحات اللي اتحمّلت شغالة بدون إنترنت.',8);
+        await waitOnline(60000);wait=4000;
+      }else{
+        ui('الإنترنت ضعيف، التحميل واقف مؤقتًا وبيحاول تاني. اللي اتحمّل محفوظ ومش هيتحمّل من الأول.',6);
+        await sleep(wait);wait=Math.min(wait*2,30000);
+      }
+    }
   }
 }
+window.addEventListener('offline',function(){if(bar&&bar.style.display==='block'&&/جاري تحميل/.test(bar.textContent))ui('التحميل واقف لأن مفيش إنترنت. هيكمل لوحده أول ما النت يرجع. الصفحات اللي اتحمّلت شغالة بدون إنترنت.',8)});
 window.addEventListener('load',function(){
   navigator.serviceWorker.register('service-worker.js').then(function(){return navigator.serviceWorker.ready}).then(loop).catch(function(){});
 });
