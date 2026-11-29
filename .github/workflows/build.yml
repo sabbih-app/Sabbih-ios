@@ -1,0 +1,30 @@
+name: Build Sabbih iPhone web app
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - build_sabbih.py
+      - .github/workflows/build.yml
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          pip install pillow
+          curl -sL -o s.apk https://github.com/sabbih-app/sabbih-app.github.io/releases/download/v39/sabbih-v39.apk
+          mkdir apk && unzip -q s.apk -d apk
+          mkdir out
+          python3 build_sabbih.py apk out
+          cp out/* .
+          rm -rf apk out s.apk
+      - name: Commit
+        run: |
+          git config user.name "sabbih-build"
+          git config user.email "build@users.noreply.github.com"
+          git add -A
+          git commit -m "Build Sabbih v39 iPhone web app"
+          git push
