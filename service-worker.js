@@ -1,49 +1,16 @@
-const CACHE_NAME = 'sabbih-pwa-v2';
-const CORE = [
-  './',
-  './index.html',
-  './manifest.json',
-  './sabbih_icon.png',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './fonts/iphone.ttf'
-];
-
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(CORE))
-      .then(() => self.skipWaiting())
-  );
-});
-
-self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(
-        keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))
-      ))
-      .then(() => self.clients.claim())
-  );
-});
-
-self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return;
-
-  event.respondWith(
-    caches.match(event.request).then(cached => {
-      if (cached) return cached;
-
-      return fetch(event.request).then(response => {
-        if (!response || !response.ok) return response;
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
-        return response;
-      }).catch(() => {
-        if (event.request.mode === 'navigate') {
-          return caches.match('./index.html');
-        }
-      });
-    })
-  );
+const CORE='sabbih-core-v1',QC='sabbih-quran-v1';
+const CORE_FILES=['./','index.html','manifest.json','adhan.mp3','hadith-data.js','hadith_ui.js','vsync.js','vtext.js','tafsir_boot.js','sabbih-kfgqpc-data-v3.js','ayahmark.js','libc.js','icon-192.png','icon-512.png','icon-180.png'];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CORE).then(c=>Promise.all(CORE_FILES.map(f=>c.add(new Request(f,{cache:'reload'}))))).then(()=>self.skipWaiting()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('sabbih-core-')&&k!==CORE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+self.addEventListener('fetch',e=>{
+  const u=new URL(e.request.url);
+  if(u.origin!==location.origin||e.request.method!=='GET')return;
+  e.respondWith((async()=>{
+    const m=await caches.match(e.request,{ignoreSearch:true});
+    if(m)return m;
+    try{return await fetch(e.request)}catch(err){
+      if(e.request.mode==='navigate'){const i=await caches.match('index.html');if(i)return i}
+      return new Response('',{status:503});
+    }
+  })());
 });
